@@ -1,0 +1,30 @@
+import { ClaudeProvider } from "./claude";
+import { LLMError } from "./errors";
+import type { LLMProvider } from "./types";
+
+export { LLMError, LLMNotConfiguredError } from "./errors";
+export type { LLMProvider, StructuredRequest } from "./types";
+
+let cachedProvider: LLMProvider | null = null;
+let cachedProviderId: string | null = null;
+
+/** Selected via LLM_PROVIDER env var (defaults to "claude"). */
+export function getLLMProvider(): LLMProvider {
+  const providerId = process.env.LLM_PROVIDER || "claude";
+
+  if (cachedProvider && cachedProviderId === providerId) {
+    return cachedProvider;
+  }
+
+  switch (providerId) {
+    case "claude":
+      cachedProvider = new ClaudeProvider();
+      break;
+    default:
+      throw new LLMError(
+        `Unsupported LLM_PROVIDER "${providerId}". Add a new adapter in src/lib/llm to support it.`
+      );
+  }
+  cachedProviderId = providerId;
+  return cachedProvider;
+}
