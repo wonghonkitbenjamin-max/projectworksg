@@ -1,4 +1,5 @@
 import { ClaudeProvider } from "./claude";
+import { GeminiProvider } from "./gemini";
 import { LLMError } from "./errors";
 import type { LLMProvider } from "./types";
 
@@ -19,6 +20,9 @@ export function getLLMProvider(): LLMProvider {
   switch (providerId) {
     case "claude":
       cachedProvider = new ClaudeProvider();
+      break;
+    case "gemini":
+      cachedProvider = new GeminiProvider();
       break;
     default:
       throw new LLMError(

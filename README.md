@@ -25,7 +25,18 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000).
 
-Without `ANTHROPIC_API_KEY` set, the app still runs and file upload/parsing works, but assessment requests will fail with a clear "not configured" error.
+Without an API key set for the active provider, the app still runs and file upload/parsing works, but assessment requests will fail with a clear "not configured" error.
+
+### Using Gemini instead of Claude
+
+The LLM layer is provider-agnostic. To use Google's Gemini API — which has a free tier — instead of Claude, set in `.env.local`:
+
+```bash
+LLM_PROVIDER=gemini
+GEMINI_API_KEY=your-key-from-https://aistudio.google.com/apikey
+```
+
+Gemini's free tier does not require a credit card, but note that on the free tier Google may use your prompts to improve their models — a real consideration since this app processes actual student writing. Also expect somewhat weaker analysis quality (less reliable quote grounding, shakier judgment calls) compared to Claude on this kind of nuanced assessment task.
 
 ## Data & privacy
 
@@ -38,7 +49,7 @@ Without `ANTHROPIC_API_KEY` set, the app still runs and file upload/parsing work
 - **Next.js 16 (App Router, TypeScript, Tailwind v4).**
 - `src/lib/parsers/` — PDF (`unpdf`) and Word (`mammoth`) text extraction.
 - `src/lib/rubrics/` — the rubric data model (Zod schema), built-in defaults, and a small file-based store. Swap `store.ts` for a real database if you need multi-instance deployment or a serverless/read-only filesystem (e.g. Vercel).
-- `src/lib/llm/` — a provider-agnostic interface (`LLMProvider.generateStructured`) with a Claude adapter (`claude.ts`) using the Anthropic SDK's structured-outputs support (`messages.parse` + `zodOutputFormat`) for reliable, typed JSON output. To support another provider, add a new adapter here and register it in `index.ts` (selected via the `LLM_PROVIDER` env var).
+- `src/lib/llm/` — a provider-agnostic interface (`LLMProvider.generateStructured`) with two adapters: Claude (`claude.ts`, using the Anthropic SDK's structured-outputs support — `messages.parse` + `zodOutputFormat`) and Gemini (`gemini.ts`, using `@google/genai`'s `responseJsonSchema`). Both convert the same Zod schema to JSON Schema and validate the result the same way, so behavior is consistent across providers. Select the provider via the `LLM_PROVIDER` env var (`claude` or `gemini`); add a new adapter here and register it in `index.ts` to support another one.
 - `src/lib/assessment/` — prompt construction, the assessment result schema, the quote-verification pass, and the orchestration in `engine.ts`.
 - `src/app/api/` — route handlers: `POST /api/assess`, `GET|PUT|DELETE /api/rubrics`, `POST /api/rubrics/draft`.
 
