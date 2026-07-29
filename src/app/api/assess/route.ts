@@ -1,64 +1,74 @@
 import { NextResponse } from "next/server";
-import { DocumentParseError, extractReportText } from "@/lib/parsers";
+import { z } from "zod";
 import { getRubricConfig } from "@/lib/rubrics/store";
 import {
-  assessReport,
+  analyseReport,
+  MAX_REPORT_CHARS,
   ReportTooLongError,
   ReportTooShortError,
 } from "@/lib/assessment/engine";
-import type { ReportType } from "@/lib/assessment/prompt";
 import { LLMError, LLMNotConfiguredError } from "@/lib/llm";
 
 export const runtime = "nodejs";
+// Structured analysis of a full report can take a while on slower models.
+export const maxDuration = 300;
 
-const MAX_FILE_BYTES = 15 * 1024 * 1024; // 15MB
-const VALID_REPORT_TYPES: ReportType[] = ["project_summary", "individual_reflection"];
+const AssessRequestSchema = z.object({
+  fileName: z.string().min(1).max(300),
+  reportType: z.enum(["project_summary", "individual_reflection"]),
+  segments: z
+    .array(
+      z.object({
+        page: z.number().int().min(1).nullable(),
+        paragraph: z.number().int().min(1),
+        text: z.string(),
+      })
+    )
+    .min(1)
+    .max(2000),
+});
 
+/**
+ * Stage 2 of the analysis flow: the browser sends back the extracted
+ * segments from /api/extract and receives the structured, quote-verified
+ * diagnostic analysis. Stateless by design — the report text lives only in
+ * this request and the LLM call; nothing is stored server-side.
+ */
 export async function POST(request: Request) {
-  let formData: FormData;
+  let body: unknown;
   try {
-    formData = await request.formData();
+    body = await request.json();
   } catch {
+    return NextResponse.json({ error: "Expected a JSON request body." }, { status: 400 });
+  }
+
+  const parsed = AssessRequestSchema.safeParse(body);
+  if (!parsed.success) {
     return NextResponse.json(
-      { error: "Expected multipart form data with a 'file' field." },
+      { error: "Invalid request. Please re-upload the report and try again." },
       { status: 400 }
     );
   }
 
-  const file = formData.get("file");
-  if (!(file instanceof File)) {
-    return NextResponse.json({ error: "No file was uploaded." }, { status: 400 });
-  }
-  if (file.size === 0) {
-    return NextResponse.json({ error: "The uploaded file is empty." }, { status: 400 });
-  }
-  if (file.size > MAX_FILE_BYTES) {
+  const { fileName, reportType, segments } = parsed.data;
+  const totalChars = segments.reduce((sum, s) => sum + s.text.length, 0);
+  if (totalChars > MAX_REPORT_CHARS + 10_000) {
     return NextResponse.json(
-      { error: "File is too large (max 15MB)." },
-      { status: 400 }
+      { error: "The extracted text is too large to analyse." },
+      { status: 413 }
     );
   }
-
-  const reportTypeRaw = formData.get("reportType");
-  const reportType: ReportType = VALID_REPORT_TYPES.includes(reportTypeRaw as ReportType)
-    ? (reportTypeRaw as ReportType)
-    : "project_summary";
 
   try {
-    const buffer = Buffer.from(await file.arrayBuffer());
-    const reportText = await extractReportText(file.name, file.type, buffer);
     const rubric = await getRubricConfig();
-    const result = await assessReport({ reportText, fileName: file.name, reportType, rubric });
-    return NextResponse.json({ result, extractedChars: reportText.length });
+    const result = await analyseReport({ segments, fileName, reportType, rubric });
+    return NextResponse.json({ result });
   } catch (err) {
     return handleAssessError(err);
   }
 }
 
 function handleAssessError(err: unknown): NextResponse {
-  if (err instanceof DocumentParseError) {
-    return NextResponse.json({ error: err.message }, { status: 422 });
-  }
   if (err instanceof ReportTooLongError || err instanceof ReportTooShortError) {
     return NextResponse.json({ error: err.message }, { status: 422 });
   }
@@ -70,7 +80,7 @@ function handleAssessError(err: unknown): NextResponse {
   }
   console.error("Unexpected error in /api/assess:", err);
   return NextResponse.json(
-    { error: "An unexpected error occurred while assessing the report." },
+    { error: "An unexpected error occurred while analysing the report." },
     { status: 500 }
   );
 }

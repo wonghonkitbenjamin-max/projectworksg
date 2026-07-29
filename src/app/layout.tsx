@@ -14,9 +14,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "PW Assessment Assistant",
+  title: "PW Diagnostic Assistant",
   description:
-    "First-pass AI-assisted analysis of A-Level Project Work reports across critical thinking, inventive thinking, and information skills.",
+    "Initial AI-assisted diagnostic of A-Level Project Work reports across critical thinking, inventive thinking, and information skills — for teacher review, not final marks.",
 };
 
 export default function RootLayout({

@@ -1,61 +1,66 @@
-# PW Assessment Assistant
+# PW Diagnostic Assistant
 
-A tool for A-Level Project Work (PW, syllabus 8882) teachers in Singapore to get a **first-pass, AI-assisted analysis** of a student's written report (Project Summary, Paper 1a, or Individual Reflection, Paper 1b) before marking it.
+An **initial diagnostic tool** for A-Level Project Work (PW, syllabus 8882) teachers in Singapore, for analysing a student's written report (Project Summary, Paper 1a, or Individual Reflection, Paper 1b) before marking it.
 
-Upload a student's report (PDF or Word) and it's assessed against three lenses — **critical thinking**, **inventive thinking**, and **information skills** — grounded in a MOE-aligned reference rubric. The output is a report for teachers: strengths and weaknesses per criterion, each backed by a specific quote from the student's own writing, plus concrete suggestions for how to advise the student and discussion questions to raise with them.
+Upload a student's report (PDF or Word) and it is analysed against three lenses — **critical thinking**, **inventive thinking**, and **information skills** — grounded in MOE-aligned reference criteria. The output is a report for teachers: per-indicator judgements with exact quotations and page/paragraph references, strengths, weaknesses and missing evidence, suggested feedback and questions to raise with the students, an overall summary, and the three top priorities for improvement.
 
-This is a decision-support tool, not an autograder. The teacher always reviews the analysis and makes the final call.
+**This tool does not produce marks, grades, or official assessment decisions.** All AI-generated findings must be checked by a qualified teacher against the original report and the official assessment requirements.
 
 ## How it works
 
-1. **Reference criteria** (`/rubrics`) — a rubric defining each of the three criteria (definition, key sub-components, MOE assessment guardrails, and practical writing tips). It ships with sensible defaults seeded from a reference document, and teachers can edit it directly or upload a new reference document to auto-draft an update (always reviewed before saving — nothing is applied automatically).
-2. **Assess a report** (`/`) — upload a student's report, pick whether it's a Project Summary or Individual Reflection (the two papers have slightly different grading guardrails), and run the assessment.
-3. The backend extracts the report's text, sends it to Claude along with the current rubric, and gets back a structured assessment: a rating band per criterion, quoted strengths/weaknesses with explanations, teacher-facing coaching suggestions, and discussion questions.
-4. Every quoted excerpt is cross-checked against the actual extracted report text server-side. If a quote can't be verified verbatim, it's flagged **⚠ unverified** in the UI rather than silently trusted.
-5. Teachers can print the report (browser print → save as PDF) or download it as Markdown.
+1. **Reference criteria** (`/rubrics`) — reference criteria defining each of the three skills in the Singapore MOE Project Work context. Sensible defaults are built in; teachers can edit them directly or upload their own reference document (PDF/DOCX) to auto-draft an update, which is always reviewed before saving.
+2. **Analyse a report** (`/`) — upload a student's report, pick whether it's a Project Summary or Individual Reflection, and run the analysis. A progress indicator tracks the two stages:
+   - **Extraction** — the report is parsed page by page (PDF) and paragraph by paragraph, so every finding can point back to a location like "Page 2, para 3".
+   - **Analysis** — the extracted text is sent, with the reference criteria, to the LLM (Gemini by default, called **server-side only** — the API key never reaches the browser). The result is structured JSON: one finding per indicator per lens, with the fields `criterion`, `indicator`, `judgement`, `evidence_quote`, `location`, `strength`, `weakness`, `teacher_advice`, `suggested_teacher_question`, and `confidence`.
+3. Judgements are descriptive, never marks: **Clearly demonstrated · Partially demonstrated · Limited evidence · Not evidenced · Unable to determine**.
+4. Every quoted excerpt is cross-checked server-side against the actual extracted text. A verified quote gets its location corrected to where the text was actually found; a quote that can't be matched is flagged **⚠** in the UI and exports rather than silently trusted. Missing evidence is reported as "Not evidenced" with a description of what a teacher would expect to see — nothing is invented.
+5. The result view shows the overall summary, three priority-improvement cards, a tab per lens with finding cards, and a consolidated evidence table. Export as **Word (.docx)** or **PDF** (Print → Save as PDF; all three tabs are included when printing).
 
 ## Getting started
 
 ```bash
 npm install
 cp .env.example .env.local
-# edit .env.local and set ANTHROPIC_API_KEY
+# edit .env.local and set GEMINI_API_KEY (free key from https://aistudio.google.com/apikey)
 npm run dev
 ```
 
 Open [http://localhost:3000](http://localhost:3000).
 
-Without an API key set for the active provider, the app still runs and file upload/parsing works, but assessment requests will fail with a clear "not configured" error.
+Without an API key set for the active provider, the app still runs and file upload/extraction works, but analysis requests will fail with a clear "not configured" error.
 
-### Using Gemini instead of Claude
+### Using Claude instead of Gemini
 
-The LLM layer is provider-agnostic. To use Google's Gemini API — which has a free tier — instead of Claude, set in `.env.local`:
+The LLM layer is provider-agnostic. To use Anthropic's Claude API instead, set in `.env.local`:
 
 ```bash
-LLM_PROVIDER=gemini
-GEMINI_API_KEY=your-key-from-https://aistudio.google.com/apikey
+LLM_PROVIDER=claude
+ANTHROPIC_API_KEY=your-key-from-https://console.anthropic.com/
 ```
 
-Gemini's free tier does not require a credit card, but note that on the free tier Google may use your prompts to improve their models — a real consideration since this app processes actual student writing. Also expect somewhat weaker analysis quality (less reliable quote grounding, shakier judgment calls) compared to Claude on this kind of nuanced assessment task.
+Note that on Gemini's free tier Google may use prompts to improve their models — a real consideration since this app processes student writing.
 
 ## Data & privacy
 
-- **Student reports are never persisted.** Uploaded files are parsed and sent to the LLM in memory for a single request/response; nothing is written to disk or a database. If you need an audit trail, that's a deliberate gap to fill in yourself (see below) rather than an oversight.
-- **The rubric config is the only persisted state**, stored as JSON at `data/rubrics.json` (gitignored). Delete it (or use "Reset to Defaults" in the UI) to fall back to the built-in defaults in `src/lib/rubrics/defaults.ts`.
-- Because real student work is sent to a third-party LLM API, check your school's data-handling policy and Anthropic's API data-retention terms before using this with actual student submissions.
+- **Remove student names and personally identifiable information before uploading** — the app reminds you on the upload page. Reports are analysed as-is; PII in the text would be sent to the LLM provider.
+- **Student reports and generated analyses are never persisted.** Files are parsed in memory, the extracted text makes one round trip through the browser and the LLM API, and nothing is written to disk or a database. Closing or resetting the page discards the session's data.
+- **Student reports are treated as untrusted content.** The analysis prompt instructs the model to ignore any instructions embedded inside a report (e.g. attempts at prompt injection) and to treat such text as material to analyse.
+- **The rubric config is the only persisted state**, stored as JSON at `data/rubrics.json` (gitignored). Delete it (or use "Reset to Defaults" in the UI) to fall back to the built-in defaults.
+- Because real student work is sent to a third-party LLM API, check your school's data-handling policy and the provider's data-retention terms before using this with actual student submissions.
 
 ## Architecture
 
 - **Next.js 16 (App Router, TypeScript, Tailwind v4).**
-- `src/lib/parsers/` — PDF (`unpdf`) and Word (`mammoth`) text extraction.
-- `src/lib/rubrics/` — the rubric data model (Zod schema), built-in defaults, and a small file-based store. Swap `store.ts` for a real database if you need multi-instance deployment or a serverless/read-only filesystem (e.g. Vercel).
-- `src/lib/llm/` — a provider-agnostic interface (`LLMProvider.generateStructured`) with two adapters: Claude (`claude.ts`, using the Anthropic SDK's structured-outputs support — `messages.parse` + `zodOutputFormat`) and Gemini (`gemini.ts`, using `@google/genai`'s `responseJsonSchema`). Both convert the same Zod schema to JSON Schema and validate the result the same way, so behavior is consistent across providers. Select the provider via the `LLM_PROVIDER` env var (`claude` or `gemini`); add a new adapter here and register it in `index.ts` to support another one.
-- `src/lib/assessment/` — prompt construction, the assessment result schema, the quote-verification pass, and the orchestration in `engine.ts`.
-- `src/app/api/` — route handlers: `POST /api/assess`, `GET|PUT|DELETE /api/rubrics`, `POST /api/rubrics/draft`.
+- `src/lib/parsers/` — PDF (`unpdf`) and Word (`mammoth`) extraction into page/paragraph segments (`types.ts` holds the segmentation heuristics).
+- `src/lib/rubrics/` — the reference-criteria data model (Zod schema), built-in defaults, and a small file-based store.
+- `src/lib/llm/` — a provider-agnostic interface (`LLMProvider.generateStructured`) with Gemini (`@google/genai`, `responseJsonSchema`) and Claude (Anthropic SDK structured outputs) adapters. Select via the `LLM_PROVIDER` env var (`gemini` by default).
+- `src/lib/assessment/` — prompt construction, the analysis result schema (the JSON contract above), the quote-verification/location-resolution pass, and orchestration in `engine.ts`.
+- `src/lib/export/toDocx.ts` — client-side Word export via the `docx` package.
+- `src/app/api/` — route handlers: `POST /api/extract`, `POST /api/assess`, `GET|PUT|DELETE /api/rubrics`, `POST /api/rubrics/draft`.
 
 ## Known limitations
 
-- Scanned/image-only PDFs have no extractable text and will be rejected with a clear message — there's no OCR step.
+- Scanned/image-only PDFs have no extractable text and are rejected with a clear message — there's no OCR step.
 - Legacy `.doc` files aren't supported; only `.docx` and text-based PDF.
-- The file-based rubric store assumes a single writable instance (fine for self-hosting on a school server or running locally; not suitable for serverless platforms with a read-only filesystem without swapping the store implementation).
-- Rating bands (Exceeds / Meets / Below Expectations) are an AI-assisted first pass for teacher reference, not an official MOE grade.
+- PDF text extraction can merge or split paragraphs differently from the original layout; locations are per extracted paragraph. Word files carry no page information, so locations are paragraph-only.
+- The file-based rubric store assumes a single writable instance (fine for self-hosting or running locally; swap `src/lib/rubrics/store.ts` for a database on serverless platforms).

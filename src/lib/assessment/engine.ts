@@ -1,7 +1,8 @@
 import { getLLMProvider, LLMError } from "@/lib/llm";
 import { CRITERION_ORDER, type RubricConfig } from "@/lib/rubrics/types";
+import { segmentsToFullText, type DocumentSegment } from "@/lib/parsers";
 import { buildSystemPrompt, buildUserPrompt, type ReportType } from "./prompt";
-import { AssessmentResultSchema, type VerifiedAssessmentResult } from "./schema";
+import { AnalysisResultSchema, type VerifiedAnalysisResult } from "./schema";
 import { attachQuoteVerification } from "./verify";
 
 export const MAX_REPORT_CHARS = 60_000;
@@ -10,47 +11,63 @@ export const MIN_REPORT_CHARS = 100;
 export class ReportTooLongError extends Error {}
 export class ReportTooShortError extends Error {}
 
-export async function assessReport(params: {
-  reportText: string;
+export function checkReportLength(segments: DocumentSegment[]): void {
+  const fullText = segmentsToFullText(segments);
+  if (fullText.trim().length < MIN_REPORT_CHARS) {
+    throw new ReportTooShortError(
+      "The extracted text is too short to analyse meaningfully. Please check the file uploaded correctly."
+    );
+  }
+  if (fullText.length > MAX_REPORT_CHARS) {
+    throw new ReportTooLongError(
+      `This document (${fullText.length.toLocaleString()} characters) is much longer than a typical Project Work report (max supported: ${MAX_REPORT_CHARS.toLocaleString()}). Please confirm you uploaded the correct file.`
+    );
+  }
+}
+
+export async function analyseReport(params: {
+  segments: DocumentSegment[];
   fileName: string;
   reportType: ReportType;
   rubric: RubricConfig;
-}): Promise<VerifiedAssessmentResult> {
-  const { reportText, fileName, reportType, rubric } = params;
+}): Promise<VerifiedAnalysisResult> {
+  const { segments, fileName, reportType, rubric } = params;
 
-  const trimmedLength = reportText.trim().length;
-  if (trimmedLength < MIN_REPORT_CHARS) {
-    throw new ReportTooShortError(
-      "The extracted text is too short to assess meaningfully. Please check the file uploaded correctly."
-    );
-  }
-  if (reportText.length > MAX_REPORT_CHARS) {
-    throw new ReportTooLongError(
-      `This document (${reportText.length.toLocaleString()} characters) is much longer than a typical Project Work report (max supported: ${MAX_REPORT_CHARS.toLocaleString()}). Please confirm you uploaded the correct file.`
-    );
-  }
+  checkReportLength(segments);
 
   const llm = getLLMProvider();
   const system = buildSystemPrompt(rubric);
-  const prompt = buildUserPrompt(reportText, fileName, reportType);
+  const prompt = buildUserPrompt(segments, fileName, reportType);
 
   const raw = await llm.generateStructured({
     system,
     prompt,
-    schema: AssessmentResultSchema,
+    schema: AnalysisResultSchema,
     effort: "high",
-    maxTokens: 8000,
+    maxTokens: 16_000,
   });
 
-  const byId = new Map(raw.criteria.map((c) => [c.criterion, c]));
-  const missing = CRITERION_ORDER.filter((id) => !byId.has(id));
+  const summarised = new Set(raw.criterion_summaries.map((c) => c.criterion));
+  const covered = new Set(raw.findings.map((f) => f.criterion));
+  const missing = CRITERION_ORDER.filter((id) => !summarised.has(id) || !covered.has(id));
   if (missing.length > 0) {
     throw new LLMError(
-      `The assessment result is missing analysis for: ${missing.join(", ")}. Please try again.`
+      `The analysis is missing coverage for: ${missing.join(", ")}. Please try again.`
     );
   }
 
-  const orderedCriteria = CRITERION_ORDER.map((id) => byId.get(id)!);
-  const normalized = { ...raw, criteria: orderedCriteria };
-  return attachQuoteVerification(normalized, reportText);
+  // Present lenses and their findings in the canonical order regardless of
+  // the order the model emitted them.
+  const orderIndex = new Map(CRITERION_ORDER.map((id, i) => [id, i] as const));
+  const normalized = {
+    ...raw,
+    criterion_summaries: [...raw.criterion_summaries].sort(
+      (a, b) => orderIndex.get(a.criterion)! - orderIndex.get(b.criterion)!
+    ),
+    findings: [...raw.findings].sort(
+      (a, b) => orderIndex.get(a.criterion)! - orderIndex.get(b.criterion)!
+    ),
+  };
+
+  return attachQuoteVerification(normalized, segments);
 }

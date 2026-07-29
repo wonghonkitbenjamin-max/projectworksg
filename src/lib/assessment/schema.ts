@@ -1,98 +1,136 @@
 import { z } from "zod";
 import { CriterionIdSchema } from "@/lib/rubrics/types";
 
-export const RatingBandSchema = z.enum([
-  "Exceeds Expectations",
-  "Meets Expectations",
-  "Below Expectations",
+/**
+ * Descriptive judgements only — deliberately not marks, bands, or grades.
+ * This tool is an initial diagnostic aid; the teacher makes every assessment
+ * decision against the official requirements.
+ */
+export const JudgementSchema = z.enum([
+  "Clearly demonstrated",
+  "Partially demonstrated",
+  "Limited evidence",
+  "Not evidenced",
+  "Unable to determine",
 ]);
-export type RatingBand = z.infer<typeof RatingBandSchema>;
+export type Judgement = z.infer<typeof JudgementSchema>;
 
-export const EvidenceItemSchema = z.object({
-  point: z
+export const ConfidenceSchema = z.enum(["High", "Medium", "Low"]);
+export type Confidence = z.infer<typeof ConfidenceSchema>;
+
+/** One diagnostic observation. Field names are the tool's public output contract — keep them stable. */
+export const FindingSchema = z.object({
+  criterion: CriterionIdSchema.describe(
+    "Which assessment lens this finding belongs to: critical_thinking, inventive_thinking, or information_skills."
+  ),
+  indicator: z
     .string()
     .describe(
-      "A short label (max ~10 words) naming the specific observation, e.g. 'Clear rationale for target audience'."
+      "The specific sub-skill (key component) of the criterion being assessed, e.g. 'Sound Reasoning'. Use the component names from the reference criteria."
     ),
-  quote: z
+  judgement: JudgementSchema.describe(
+    "How strongly the report evidences this indicator: 'Clearly demonstrated' (strong, explicit evidence), 'Partially demonstrated' (some evidence with clear gaps), 'Limited evidence' (only weak or incidental traces), 'Not evidenced' (the expected evidence is absent from the report), 'Unable to determine' (the text is too garbled, off-topic, or ambiguous to judge)."
+  ),
+  evidence_quote: z
     .string()
     .describe(
-      "A short verbatim excerpt (under 40 words) copied EXACTLY from the student's report text that supports this observation. Never paraphrase or invent this — it must be a real substring of the report."
+      "A short verbatim excerpt (under 40 words) copied EXACTLY, character for character, from the report text that this finding rests on. Never paraphrase or invent it. Use an empty string when the judgement is 'Not evidenced' or 'Unable to determine' and no passage applies."
     ),
   location: z
     .string()
     .describe(
-      "A brief hint for where this appears in the report, e.g. 'Introduction, para 2' or 'Section: Research Methodology'."
+      "Where the evidence_quote appears, copied from the bracketed marker of the paragraph it was taken from, e.g. 'Page 2, para 3' or 'Para 7'. Empty string when there is no evidence_quote."
     ),
-  explanation: z
+  strength: z
     .string()
     .describe(
-      "2-3 sentences explaining why this excerpt demonstrates the strength or weakness, tied to the specific rubric component it relates to."
+      "What the student does well on this indicator, in 1-2 sentences. Empty string if nothing is genuinely done well here."
     ),
+  weakness: z
+    .string()
+    .describe(
+      "The gap, flaw, or missing evidence on this indicator, in 1-2 sentences. For 'Not evidenced' findings, describe exactly what evidence a teacher would expect to see but could not find. Empty string if there is no genuine weakness."
+    ),
+  teacher_advice: z
+    .string()
+    .describe(
+      "Concrete, actionable feedback the teacher could give the students to improve on this indicator — a specific next step, not generic praise or criticism."
+    ),
+  suggested_teacher_question: z
+    .string()
+    .describe(
+      "One open-ended question the teacher could ask the students to probe or develop their thinking on this indicator."
+    ),
+  confidence: ConfidenceSchema.describe(
+    "Your confidence in this finding: 'High' (direct, unambiguous evidence), 'Medium' (reasonable inference from the text), 'Low' (tentative — the teacher should double-check against the original report)."
+  ),
 });
-export type EvidenceItem = z.infer<typeof EvidenceItemSchema>;
+export type Finding = z.infer<typeof FindingSchema>;
 
-export const CriterionAssessmentSchema = z.object({
+export const CriterionSummarySchema = z.object({
   criterion: CriterionIdSchema,
-  rating: RatingBandSchema,
-  ratingRationale: z
+  overall_judgement: JudgementSchema.describe(
+    "The single judgement that best characterises the report on this lens overall, consistent with the individual findings."
+  ),
+  summary: z
+    .string()
+    .describe("2-3 sentences summarising the report's performance on this lens, for a teacher audience."),
+});
+export type CriterionSummary = z.infer<typeof CriterionSummarySchema>;
+
+export const PriorityAreaSchema = z.object({
+  title: z.string().describe("A short name for this improvement priority (max ~8 words)."),
+  criterion: CriterionIdSchema.describe("The lens this priority mainly relates to."),
+  description: z
     .string()
     .describe(
-      "1-2 sentences justifying the rating band against this criterion's assessment guardrails."
+      "2-3 sentences: what the issue is, why it matters for the report's quality, grounded in the findings."
     ),
-  strengths: z
-    .array(EvidenceItemSchema)
-    .max(4)
-    .describe(
-      "Genuine strengths grounded in real quotes. Leave empty if none are genuinely present — do not fabricate."
-    ),
-  weaknesses: z
-    .array(EvidenceItemSchema)
-    .max(4)
-    .describe(
-      "Genuine weaknesses or gaps grounded in real quotes (or the absence of expected evidence). Leave empty only if there truly are none."
-    ),
-  teacherAdvice: z
-    .array(z.string())
-    .min(1)
-    .max(5)
-    .describe(
-      "Concrete, actionable coaching suggestions for how the teacher could advise the student to strengthen this criterion — specific next steps, not generic praise or criticism."
-    ),
+  suggested_action: z
+    .string()
+    .describe("The single most useful concrete step the students could take to address it."),
 });
-export type CriterionAssessment = z.infer<typeof CriterionAssessmentSchema>;
+export type PriorityArea = z.infer<typeof PriorityAreaSchema>;
 
-export const AssessmentResultSchema = z.object({
-  documentTitleGuess: z
+export const AnalysisResultSchema = z.object({
+  document_title_guess: z
     .string()
     .describe("Your best guess at the report's title/topic based on its content, for display purposes only."),
-  overallSummary: z
+  overall_summary: z
     .string()
     .describe(
-      "A 3-5 sentence holistic overview of the report across all three lenses, written for a teacher audience."
+      "A 3-5 sentence holistic overview of the report across all three lenses, written for a teacher audience. Descriptive only — no marks or grades."
     ),
-  criteria: z
-    .array(CriterionAssessmentSchema)
+  criterion_summaries: z
+    .array(CriterionSummarySchema)
     .length(3)
     .describe(
-      "Exactly one entry per criterion — critical_thinking, inventive_thinking, information_skills — each with a unique 'criterion' value."
+      "Exactly one entry per lens — critical_thinking, inventive_thinking, information_skills — each with a unique 'criterion' value."
     ),
-  suggestedDiscussionQuestions: z
-    .array(z.string())
-    .min(2)
-    .max(5)
+  findings: z
+    .array(FindingSchema)
+    .min(6)
+    .max(21)
     .describe(
-      "Open-ended questions the teacher could pose to the student face-to-face to prompt deeper thinking."
+      "One finding per indicator (key component) per lens, covering every indicator listed in the reference criteria for all three lenses."
+    ),
+  priority_areas: z
+    .array(PriorityAreaSchema)
+    .length(3)
+    .describe(
+      "Exactly the three most important areas for improvement across the whole report, most important first."
     ),
 });
-export type AssessmentResult = z.infer<typeof AssessmentResultSchema>;
+export type AnalysisResult = z.infer<typeof AnalysisResultSchema>;
 
-/** Client-facing shape: each evidence item is annotated with whether its quote was verified against the source text. */
-export type VerifiedEvidenceItem = EvidenceItem & { verified: boolean };
-export type VerifiedCriterionAssessment = Omit<CriterionAssessment, "strengths" | "weaknesses"> & {
-  strengths: VerifiedEvidenceItem[];
-  weaknesses: VerifiedEvidenceItem[];
-};
-export type VerifiedAssessmentResult = Omit<AssessmentResult, "criteria"> & {
-  criteria: VerifiedCriterionAssessment[];
+/**
+ * Client-facing shape: each finding is annotated with the server-side quote
+ * check. quote_verified is null when the finding carries no quote (e.g.
+ * 'Not evidenced'), true when the quote was found verbatim in the extracted
+ * text (in which case location is replaced by the verified location), and
+ * false when it could not be matched.
+ */
+export type VerifiedFinding = Finding & { quote_verified: boolean | null };
+export type VerifiedAnalysisResult = Omit<AnalysisResult, "findings"> & {
+  findings: VerifiedFinding[];
 };

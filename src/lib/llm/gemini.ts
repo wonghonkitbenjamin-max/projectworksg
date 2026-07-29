@@ -92,7 +92,8 @@ export class GeminiProvider implements LLMProvider {
 
 function describeGeminiError(err: unknown): string {
   if (err instanceof ApiError) {
-    if (err.status === 401 || err.status === 403) {
+    // Gemini reports bad keys as 400 API_KEY_INVALID rather than 401/403.
+    if (err.status === 401 || err.status === 403 || err.message.includes("API_KEY_INVALID")) {
       return "The assessment model rejected the configured GEMINI_API_KEY. Check that it's valid.";
     }
     if (err.status === 429) {
