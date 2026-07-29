@@ -110,7 +110,9 @@ export const AnalysisResultSchema = z.object({
   findings: z
     .array(FindingSchema)
     .min(6)
-    .max(21)
+    // No .max(): Gemini's structured-output endpoint rejects large maxItems
+    // on arrays of complex objects (400 INVALID_ARGUMENT). The prompt's
+    // "one finding per indicator" instruction bounds the count instead.
     .describe(
       "One finding per indicator (key component) per lens, covering every indicator listed in the reference criteria for all three lenses."
     ),

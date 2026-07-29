@@ -3,7 +3,10 @@ import { z } from "zod";
 import { LLMError, LLMNotConfiguredError } from "./errors";
 import type { LLMProvider, StructuredRequest } from "./types";
 
-const DEFAULT_MODEL = "gemini-2.5-flash";
+// An alias that tracks the current Flash model — Google retires pinned
+// versions for new API users (e.g. gemini-2.5-flash), so a moving alias is
+// the more durable default. Pin via GEMINI_MODEL if you need reproducibility.
+const DEFAULT_MODEL = "gemini-flash-latest";
 
 const BLOCKED_FINISH_REASONS = new Set([
   "SAFETY",
