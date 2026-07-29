@@ -66,7 +66,7 @@ export function AssessmentReport({
           <button
             type="button"
             onClick={() => window.print()}
-            className="rounded-md bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
+            className="rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white shadow-sm hover:bg-indigo-500 dark:bg-indigo-500 dark:hover:bg-indigo-400"
           >
             Print / Save as PDF
           </button>
@@ -142,7 +142,7 @@ export function AssessmentReport({
               onClick={() => setActiveTab(id)}
               className={`-mb-px rounded-t-md border-b-2 px-4 py-2 text-sm font-medium transition-colors ${
                 activeTab === id
-                  ? "border-slate-900 text-slate-900 dark:border-slate-100 dark:text-slate-100"
+                  ? "border-indigo-600 text-indigo-700 dark:border-indigo-400 dark:text-indigo-300"
                   : "border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"
               }`}
             >

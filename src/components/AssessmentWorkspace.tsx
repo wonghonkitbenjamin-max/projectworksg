@@ -5,6 +5,7 @@ import type { ReportType } from "@/lib/assessment/prompt";
 import type { VerifiedAnalysisResult } from "@/lib/assessment/schema";
 import type { DocumentSegment } from "@/lib/parsers";
 import { AssessmentReport } from "./AssessmentReport";
+import { DeskIllustration } from "./DeskIllustration";
 
 type Stage = "idle" | "extracting" | "analysing";
 
@@ -116,15 +117,19 @@ export function AssessmentWorkspace() {
   const busy = stage !== "idle";
 
   return (
-    <div className="mx-auto max-w-2xl">
+    <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)]">
+      <div className="mx-auto w-full max-w-2xl">
       <div className="mb-6">
-        <h1 className="text-2xl font-semibold text-slate-900 dark:text-slate-100">
+        <h1 className="text-3xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
           Analyse a Project Work Report
         </h1>
-        <p className="mt-2 text-slate-600 dark:text-slate-400">
-          Upload a student&apos;s report for an initial diagnostic across critical thinking, inventive
-          thinking, and information skills — grounded in your reference criteria. Use it to spot
-          strengths, gaps, and talking points before you mark and give feedback.
+        <p className="mt-3 text-slate-600 dark:text-slate-400">
+          Upload a student&apos;s report for an initial diagnostic across{" "}
+          <span className="font-medium text-indigo-700 dark:text-indigo-300">critical thinking</span>,{" "}
+          <span className="font-medium text-indigo-700 dark:text-indigo-300">inventive thinking</span>, and{" "}
+          <span className="font-medium text-indigo-700 dark:text-indigo-300">information skills</span> —
+          grounded in your reference criteria. Use it to spot strengths, gaps, and talking points
+          before you mark and give feedback.
         </p>
       </div>
 
@@ -151,10 +156,10 @@ export function AssessmentWorkspace() {
             pickFile(e.dataTransfer.files?.[0]);
           }}
           onClick={() => inputRef.current?.click()}
-          className={`flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed p-10 text-center transition-colors ${
+          className={`flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed bg-white/60 p-10 text-center shadow-sm transition-colors dark:bg-slate-900/60 ${
             dragActive
-              ? "border-slate-500 bg-slate-50 dark:bg-slate-800/50"
-              : "border-slate-300 hover:border-slate-400 dark:border-slate-700"
+              ? "border-indigo-500 bg-indigo-50/70 dark:bg-indigo-500/10"
+              : "border-slate-300 hover:border-indigo-400 dark:border-slate-700 dark:hover:border-indigo-500"
           }`}
         >
           <input
@@ -164,6 +169,11 @@ export function AssessmentWorkspace() {
             className="hidden"
             onChange={(e) => pickFile(e.target.files?.[0])}
           />
+          <svg viewBox="0 0 24 24" aria-hidden="true" className="mb-3 h-10 w-10 stroke-indigo-500" fill="none" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M14 3 H7 a2 2 0 0 0 -2 2 v14 a2 2 0 0 0 2 2 h10 a2 2 0 0 0 2 -2 V8 z" />
+            <path d="M14 3 v5 h5" />
+            <path d="M12 17 v-6 M9.5 13.5 L12 11 l2.5 2.5" />
+          </svg>
           {file ? (
             <>
               <p className="font-medium text-slate-900 dark:text-slate-100">{file.name}</p>
@@ -239,7 +249,7 @@ export function AssessmentWorkspace() {
         <button
           type="submit"
           disabled={busy || !file}
-          className="w-full rounded-md bg-slate-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
+          className="w-full rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-indigo-500 dark:hover:bg-indigo-400"
         >
           {busy ? "Working…" : "Run Analysis"}
         </button>
@@ -250,6 +260,17 @@ export function AssessmentWorkspace() {
           official assessment requirements.
         </p>
       </form>
+      </div>
+
+      <aside className="hidden lg:block" aria-hidden="true">
+        <div className="sticky top-10">
+          <DeskIllustration className="w-full max-w-lg" />
+          <div className="mx-auto mt-2 max-w-md rounded-xl border border-slate-200 bg-white/70 px-4 py-3 text-sm text-slate-600 backdrop-blur dark:border-slate-800 dark:bg-slate-900/70 dark:text-slate-400">
+            Every finding is tied to an exact quotation and its page or paragraph, verified against
+            the extracted text — so you can flip straight to the spot in the student&apos;s report.
+          </div>
+        </div>
+      </aside>
     </div>
   );
 }
