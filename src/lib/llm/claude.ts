@@ -46,7 +46,14 @@ export class ClaudeProvider implements LLMProvider {
       message = await this.client.messages.parse({
         model: this.model,
         max_tokens: request.maxTokens ?? 8000,
-        system: request.system,
+        // The system prompt (reference criteria + instructions) is identical
+        // for every report, so cache it: marking several reports in a row bills
+        // this prefix at cache-read rates instead of full price. The report
+        // text stays in the user turn, after the breakpoint, so each report
+        // still gets its own uncached suffix.
+        system: [
+          { type: "text", text: request.system, cache_control: { type: "ephemeral" } },
+        ],
         messages: [{ role: "user", content: request.prompt }],
         output_config: {
           effort: request.effort ?? "high",

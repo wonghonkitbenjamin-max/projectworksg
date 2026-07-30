@@ -11,7 +11,7 @@ Upload a student's report (PDF or Word) and it is analysed against three lenses 
 1. **Reference criteria** (`/rubrics`) — reference criteria defining each of the three skills in the Singapore MOE Project Work context. Sensible defaults are built in; teachers can edit them directly or upload their own reference document (PDF/DOCX) to auto-draft an update, which is always reviewed before saving.
 2. **Analyse a report** (`/`) — upload a student's report, pick whether it's a Project Summary or Individual Reflection, and run the analysis. A progress indicator tracks the two stages:
    - **Extraction** — the report is parsed page by page (PDF) and paragraph by paragraph, so every finding can point back to a location like "Page 2, para 3".
-   - **Analysis** — the extracted text is sent, with the reference criteria, to the LLM (Gemini by default, called **server-side only** — the API key never reaches the browser). The result is structured JSON: one finding per indicator per lens, with the fields `criterion`, `indicator`, `judgement`, `evidence_quote`, `location`, `strength`, `weakness`, `teacher_advice`, `suggested_teacher_question`, and `confidence`.
+   - **Analysis** — the extracted text is sent, with the reference criteria, to the LLM (Claude Sonnet 5 by default, called **server-side only** — the API key never reaches the browser). The result is structured JSON: one finding per indicator per lens, with the fields `criterion`, `indicator`, `judgement`, `evidence_quote`, `location`, `strength`, `weakness`, `teacher_advice`, `suggested_teacher_question`, and `confidence`.
 3. Judgements are descriptive, never marks: **Clearly demonstrated · Partially demonstrated · Limited evidence · Not evidenced · Unable to determine**.
 4. Every quoted excerpt is cross-checked server-side against the actual extracted text. A verified quote gets its location corrected to where the text was actually found; a quote that can't be matched is flagged **⚠** in the UI and exports rather than silently trusted. Missing evidence is reported as "Not evidenced" with a description of what a teacher would expect to see — nothing is invented.
 5. The result view shows the overall summary, three priority-improvement cards, a tab per lens with finding cards, and a consolidated evidence table. Export as **Word (.docx)** or **PDF** (Print → Save as PDF; all three tabs are included when printing).
@@ -21,7 +21,7 @@ Upload a student's report (PDF or Word) and it is analysed against three lenses 
 ```bash
 npm install
 cp .env.example .env.local
-# edit .env.local and set GEMINI_API_KEY (free key from https://aistudio.google.com/apikey)
+# edit .env.local and set ANTHROPIC_API_KEY (from https://console.anthropic.com/)
 npm run dev
 ```
 
@@ -29,16 +29,25 @@ Open [http://localhost:3000](http://localhost:3000).
 
 Without an API key set for the active provider, the app still runs and file upload/extraction works, but analysis requests will fail with a clear "not configured" error.
 
-### Using Claude instead of Gemini
+### Running costs
 
-The LLM layer is provider-agnostic. To use Anthropic's Claude API instead, set in `.env.local`:
+Analysis runs on **Claude Sonnet 5** by default, which costs roughly **7–11 US cents per report** (about US$7–11 for a class of 100). Anthropic bills prepaid credits in USD and has no free tier. Two cost levers:
+
+- **Reasoning effort** (`src/lib/assessment/engine.ts`) is set to `medium`. Reasoning tokens dominate the per-report cost, so this is the biggest single lever — raise it to `high` if findings look shallow on longer reports.
+- **Prompt caching** is enabled on the reference-criteria block, so marking several reports back-to-back bills that shared prefix at cache-read rates rather than full price.
+
+`claude-opus-5` is stronger but roughly 2.5× the cost; `claude-haiku-4-5` is cheaper but noticeably weaker at grounding quotes in the source text, which is central to how this tool works.
+
+### Using Gemini instead of Claude
+
+The LLM layer is provider-agnostic. To use Google's Gemini API — which has a free tier — set in `.env.local`:
 
 ```bash
-LLM_PROVIDER=claude
-ANTHROPIC_API_KEY=your-key-from-https://console.anthropic.com/
+LLM_PROVIDER=gemini
+GEMINI_API_KEY=your-free-key-from-https://aistudio.google.com/apikey
 ```
 
-Note that on Gemini's free tier Google may use prompts to improve their models — a real consideration since this app processes student writing.
+Two tradeoffs worth weighing: on Gemini's free tier Google may use your prompts to improve their models — a real consideration since this app processes student writing — and expect somewhat weaker analysis quality (less reliable quote grounding, shakier judgement calls) on this kind of nuanced task.
 
 ## Data & privacy
 
@@ -53,7 +62,7 @@ Note that on Gemini's free tier Google may use prompts to improve their models �
 - **Next.js 16 (App Router, TypeScript, Tailwind v4).**
 - `src/lib/parsers/` — PDF (`unpdf`) and Word (`mammoth`) extraction into page/paragraph segments (`types.ts` holds the segmentation heuristics).
 - `src/lib/rubrics/` — the reference-criteria data model (Zod schema), built-in defaults, and a small file-based store.
-- `src/lib/llm/` — a provider-agnostic interface (`LLMProvider.generateStructured`) with Gemini (`@google/genai`, `responseJsonSchema`) and Claude (Anthropic SDK structured outputs) adapters. Select via the `LLM_PROVIDER` env var (`gemini` by default).
+- `src/lib/llm/` — a provider-agnostic interface (`LLMProvider.generateStructured`) with Claude (Anthropic SDK structured outputs, plus prompt caching on the system prompt) and Gemini (`@google/genai`, `responseJsonSchema`) adapters. Select via the `LLM_PROVIDER` env var (`claude` by default).
 - `src/lib/assessment/` — prompt construction, the analysis result schema (the JSON contract above), the quote-verification/location-resolution pass, and orchestration in `engine.ts`.
 - `src/lib/export/toDocx.ts` — client-side Word export via the `docx` package.
 - `src/app/api/` — route handlers: `POST /api/extract`, `POST /api/assess`, `GET|PUT|DELETE /api/rubrics`, `POST /api/rubrics/draft`.

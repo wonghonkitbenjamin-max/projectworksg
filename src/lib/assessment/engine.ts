@@ -43,7 +43,10 @@ export async function analyseReport(params: {
     system,
     prompt,
     schema: AnalysisResultSchema,
-    effort: "high",
+    // "medium" keeps analysis quality suitable for a teacher-reviewed first
+    // pass while cutting reasoning tokens, which dominate the per-report cost.
+    // Raise to "high" if findings look shallow on longer reports.
+    effort: "medium",
     maxTokens: 16_000,
   });
 

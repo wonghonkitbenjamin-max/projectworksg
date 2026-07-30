@@ -9,9 +9,9 @@ export type { LLMProvider, StructuredRequest } from "./types";
 let cachedProvider: LLMProvider | null = null;
 let cachedProviderId: string | null = null;
 
-/** Selected via LLM_PROVIDER env var (defaults to "gemini"). */
+/** Selected via LLM_PROVIDER env var (defaults to "claude"). */
 export function getLLMProvider(): LLMProvider {
-  const providerId = process.env.LLM_PROVIDER || "gemini";
+  const providerId = process.env.LLM_PROVIDER || "claude";
 
   if (cachedProvider && cachedProviderId === providerId) {
     return cachedProvider;
