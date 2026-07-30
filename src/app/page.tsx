@@ -1,6 +1,16 @@
 import { AssessmentWorkspace } from "@/components/AssessmentWorkspace";
+import { getRubricConfig } from "@/lib/rubrics/store";
+import { toRubricMeta } from "@/lib/rubrics/types";
 
-export default function Home() {
+// The active criteria are read from disk on every request, so the teacher always
+// sees which reference material the next analysis will actually use. Without
+// this, Next.js would prerender the page once at build time and keep showing a
+// stale snapshot after they save an update.
+export const dynamic = "force-dynamic";
+
+export default async function Home() {
+  const rubric = await getRubricConfig();
+
   return (
     <main className="relative flex-1 overflow-hidden">
       {/* decorative background washes */}
@@ -10,7 +20,7 @@ export default function Home() {
         <div className="absolute bottom-0 left-1/3 h-72 w-72 rounded-full bg-amber-100/50 blur-3xl dark:bg-amber-500/5" />
       </div>
       <div className="relative mx-auto w-full max-w-6xl px-4 py-10 sm:px-6">
-        <AssessmentWorkspace />
+        <AssessmentWorkspace criteriaMeta={toRubricMeta(rubric)} />
       </div>
     </main>
   );

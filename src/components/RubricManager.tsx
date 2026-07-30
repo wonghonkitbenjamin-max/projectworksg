@@ -4,12 +4,12 @@ import { useRef, useState } from "react";
 import {
   CRITERION_LABELS,
   CRITERION_ORDER,
+  describeRubricMeta,
   type CriterionRubric,
   type RubricConfig,
   type RubricConfigInput,
+  type RubricMeta as Meta,
 } from "@/lib/rubrics/types";
-
-type Meta = Pick<RubricConfig, "version" | "updatedAt" | "source">;
 
 function toEditable(config: RubricConfig): RubricConfigInput {
   return {
@@ -26,6 +26,11 @@ function toMeta(config: RubricConfig): Meta {
 export function RubricManager({ initialRubric }: { initialRubric: RubricConfig }) {
   const [rubric, setRubric] = useState<RubricConfigInput>(() => toEditable(initialRubric));
   const [meta, setMeta] = useState<Meta>(() => toMeta(initialRubric));
+  // Snapshot of what is actually saved on the server, so the UI can tell the
+  // teacher whether what they're looking at is live or just an unsaved draft.
+  const [savedSnapshot, setSavedSnapshot] = useState(() =>
+    JSON.stringify(toEditable(initialRubric))
+  );
 
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -34,7 +39,10 @@ export function RubricManager({ initialRubric }: { initialRubric: RubricConfig }
   const [drafting, setDrafting] = useState(false);
   const [draftError, setDraftError] = useState<string | null>(null);
   const [draftBanner, setDraftBanner] = useState<string | null>(null);
+  const [draftFileName, setDraftFileName] = useState<string | null>(null);
   const draftInputRef = useRef<HTMLInputElement>(null);
+
+  const hasUnsavedChanges = JSON.stringify(rubric) !== savedSnapshot;
 
   function updateTopField(field: "overview" | "teacherRole", value: string) {
     setRubric((prev) => ({ ...prev, [field]: value }));
@@ -99,6 +107,7 @@ export function RubricManager({ initialRubric }: { initialRubric: RubricConfig }
       if (!res.ok) throw new Error(data.error || "Could not save changes.");
       setMeta(toMeta(data.rubric));
       setRubric(toEditable(data.rubric));
+      setSavedSnapshot(JSON.stringify(toEditable(data.rubric)));
       setSavedAt(Date.now());
       setDraftBanner(null);
     } catch (err) {
@@ -120,7 +129,9 @@ export function RubricManager({ initialRubric }: { initialRubric: RubricConfig }
     const data = await res.json();
     setRubric(toEditable(data.rubric));
     setMeta(toMeta(data.rubric));
+    setSavedSnapshot(JSON.stringify(toEditable(data.rubric)));
     setDraftBanner(null);
+    setDraftFileName(null);
     setSaveError(null);
     setSavedAt(null);
   }
@@ -141,7 +152,7 @@ export function RubricManager({ initialRubric }: { initialRubric: RubricConfig }
       if (!res.ok) throw new Error(data.error || "Could not draft a rubric from this document.");
       setRubric(data.draft as RubricConfigInput);
       setDraftBanner(
-        `Draft generated from "${draftFile.name}" — review and edit below, then Save Changes to apply it.`
+        `Read "${draftFile.name}" and drafted the criteria below. Nothing is saved yet — review the fields, then click Save Changes to start using them.`
       );
     } catch (err) {
       setDraftError(err instanceof Error ? err.message : "Could not draft a rubric.");
@@ -158,11 +169,30 @@ export function RubricManager({ initialRubric }: { initialRubric: RubricConfig }
           This is the MOE-aligned rubric every assessment is grounded in. Edit it directly, or upload a new
           reference document to auto-draft an update for you to review.
         </p>
-        <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-          Currently: <span className="font-medium">{meta.source === "custom" ? "custom" : "built-in default"}</span>{" "}
-          (v{meta.version}, updated {new Date(meta.updatedAt).toLocaleString()})
-        </p>
       </div>
+
+      {hasUnsavedChanges ? (
+        <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900/50 dark:bg-amber-500/10 dark:text-amber-300">
+          <p className="font-semibold">Unsaved changes — not yet in use</p>
+          <p className="mt-1">
+            The criteria shown below are a draft in your browser. Reports are still being analysed
+            against {describeRubricMeta(meta).toLowerCase()}. Click <strong>Save Changes</strong> at
+            the bottom to start using these.
+          </p>
+        </div>
+      ) : (
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900 dark:border-emerald-900/50 dark:bg-emerald-500/10 dark:text-emerald-300">
+          <p className="font-semibold">
+            ✓ In use — {meta.source === "custom" ? "your own criteria" : "built-in defaults"}
+          </p>
+          <p className="mt-1">
+            Every report you analyse is grounded in these criteria:{" "}
+            {describeRubricMeta(meta).toLowerCase()}.
+            {meta.source === "default" &&
+              " Upload your own reference document below to replace them."}
+          </p>
+        </div>
+      )}
 
       <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-300">
@@ -172,20 +202,38 @@ export function RubricManager({ initialRubric }: { initialRubric: RubricConfig }
           Upload a PDF or Word document (e.g. an updated MOE circular) and an AI draft will populate the
           fields below for you to review — nothing is saved until you click Save Changes.
         </p>
+        {/* Input kept out of any click-handling container so the programmatic
+            .click() below cannot bubble back and suppress the file dialog. */}
+        <input
+          ref={draftInputRef}
+          type="file"
+          accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+          className="sr-only"
+          tabIndex={-1}
+          aria-hidden="true"
+          onChange={(e) => {
+            setDraftFileName(e.target.files?.[0]?.name ?? null);
+            setDraftError(null);
+          }}
+        />
         <div className="mt-3 flex flex-wrap items-center gap-3">
-          <input
-            ref={draftInputRef}
-            type="file"
-            accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-            className="text-sm text-slate-600 dark:text-slate-400"
-          />
+          <button
+            type="button"
+            onClick={() => draftInputRef.current?.click()}
+            className="rounded-md border border-indigo-300 bg-white px-3 py-1.5 text-sm font-semibold text-indigo-700 hover:bg-indigo-50 dark:border-indigo-500/50 dark:bg-slate-900 dark:text-indigo-300 dark:hover:bg-indigo-500/10"
+          >
+            {draftFileName ? "Choose a different file" : "Choose file"}
+          </button>
+          <span className="text-sm text-slate-600 dark:text-slate-400">
+            {draftFileName ?? "No file chosen"}
+          </span>
           <button
             type="button"
             onClick={handleGenerateDraft}
-            disabled={drafting}
-            className="rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+            disabled={drafting || !draftFileName}
+            className="rounded-md bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
           >
-            {drafting ? "Generating draft…" : "Generate Draft"}
+            {drafting ? "Reading document…" : "Read Document"}
           </button>
         </div>
         {draftError && <p className="mt-2 text-sm text-red-700 dark:text-red-400">{draftError}</p>}
@@ -309,8 +357,15 @@ export function RubricManager({ initialRubric }: { initialRubric: RubricConfig }
         </button>
         <div className="flex items-center gap-3">
           {saveError && <span className="text-sm text-red-700 dark:text-red-400">{saveError}</span>}
-          {savedAt && !saveError && (
-            <span className="text-sm text-emerald-700 dark:text-emerald-400">Saved</span>
+          {savedAt && !saveError && !hasUnsavedChanges && (
+            <span className="text-sm font-medium text-emerald-700 dark:text-emerald-400">
+              ✓ Saved — now in use for all analyses
+            </span>
+          )}
+          {hasUnsavedChanges && !saveError && (
+            <span className="text-sm font-medium text-amber-700 dark:text-amber-400">
+              Unsaved changes
+            </span>
           )}
           <button
             type="button"

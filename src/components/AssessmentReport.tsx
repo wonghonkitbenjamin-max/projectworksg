@@ -2,7 +2,13 @@
 
 import { useState } from "react";
 import type { VerifiedAnalysisResult } from "@/lib/assessment/schema";
-import { CRITERION_LABELS, CRITERION_ORDER, type CriterionId } from "@/lib/rubrics/types";
+import {
+  CRITERION_LABELS,
+  CRITERION_ORDER,
+  describeRubricMeta,
+  type CriterionId,
+  type RubricMeta,
+} from "@/lib/rubrics/types";
 import { analysisToDocxBlob, downloadBlob } from "@/lib/export/toDocx";
 import { EvidenceTable } from "./EvidenceTable";
 import { FindingCard } from "./FindingCard";
@@ -13,11 +19,13 @@ export function AssessmentReport({
   result,
   fileName,
   label,
+  criteriaMeta,
   onReset,
 }: {
   result: VerifiedAnalysisResult;
   fileName: string;
   label?: string;
+  criteriaMeta: RubricMeta;
   onReset: () => void;
 }) {
   const [activeTab, setActiveTab] = useState<CriterionId>("critical_thinking");
@@ -31,7 +39,7 @@ export function AssessmentReport({
     setExporting(true);
     setExportError(null);
     try {
-      const blob = await analysisToDocxBlob(result, { fileName, label });
+      const blob = await analysisToDocxBlob(result, { fileName, label, criteriaMeta });
       const base = fileName.replace(/\.[^./]+$/, "");
       downloadBlob(blob, `diagnostic-${base}.docx`);
     } catch {
@@ -108,6 +116,10 @@ export function AssessmentReport({
           <div className="flex gap-1">
             <dt className="font-medium">Generated:</dt>
             <dd>{generatedAt.toLocaleString()}</dd>
+          </div>
+          <div className="flex gap-1">
+            <dt className="font-medium">Analysed against:</dt>
+            <dd>{describeRubricMeta(criteriaMeta)}</dd>
           </div>
         </dl>
         <h3 className="mt-4 text-sm font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">

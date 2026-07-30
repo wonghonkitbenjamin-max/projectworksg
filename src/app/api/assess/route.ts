@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getRubricConfig } from "@/lib/rubrics/store";
+import { toRubricMeta } from "@/lib/rubrics/types";
 import {
   analyseReport,
   MAX_REPORT_CHARS,
@@ -62,7 +63,9 @@ export async function POST(request: Request) {
   try {
     const rubric = await getRubricConfig();
     const result = await analyseReport({ segments, fileName, reportType, rubric });
-    return NextResponse.json({ result });
+    // Echo back which criteria were actually applied, so the report and its
+    // exports can state it rather than the teacher having to take it on trust.
+    return NextResponse.json({ result, criteria: toRubricMeta(rubric) });
   } catch (err) {
     return handleAssessError(err);
   }

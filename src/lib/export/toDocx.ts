@@ -12,7 +12,12 @@ import {
   WidthType,
 } from "docx";
 import type { VerifiedAnalysisResult, VerifiedFinding } from "@/lib/assessment/schema";
-import { CRITERION_LABELS, CRITERION_ORDER } from "@/lib/rubrics/types";
+import {
+  CRITERION_LABELS,
+  CRITERION_ORDER,
+  describeRubricMeta,
+  type RubricMeta,
+} from "@/lib/rubrics/types";
 
 export const EXPORT_DISCLAIMER =
   "AI-generated initial diagnostic — not a mark, grade, or official assessment decision. All findings must be checked by a qualified teacher against the original report and the official assessment requirements. Quotes marked ⚠ could not be verified verbatim against the extracted report text.";
@@ -115,7 +120,7 @@ function evidenceTable(findings: VerifiedFinding[]): Table {
 
 export async function analysisToDocxBlob(
   result: VerifiedAnalysisResult,
-  meta: { fileName: string; label?: string }
+  meta: { fileName: string; label?: string; criteriaMeta: RubricMeta }
 ): Promise<Blob> {
   const children: (Paragraph | Table)[] = [
     new Paragraph({
@@ -130,6 +135,7 @@ export async function analysisToDocxBlob(
   if (meta.label) children.push(labelled("Reference", meta.label));
   children.push(labelled("File", meta.fileName));
   children.push(labelled("Generated", new Date().toLocaleString()));
+  children.push(labelled("Analysed against", describeRubricMeta(meta.criteriaMeta)));
   children.push(body(EXPORT_DISCLAIMER, { italic: true }));
 
   children.push(heading("Overall Summary", HeadingLevel.HEADING_1));

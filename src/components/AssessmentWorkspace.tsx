@@ -1,9 +1,11 @@
 "use client";
 
 import { useRef, useState } from "react";
+import Link from "next/link";
 import type { ReportType } from "@/lib/assessment/prompt";
 import type { VerifiedAnalysisResult } from "@/lib/assessment/schema";
 import type { DocumentSegment } from "@/lib/parsers";
+import { describeRubricMeta, type RubricMeta } from "@/lib/rubrics/types";
 import { AssessmentReport } from "./AssessmentReport";
 import { DeskIllustration } from "./DeskIllustration";
 
@@ -28,7 +30,7 @@ async function readJsonOrThrow(res: Response, fallback: string) {
   return data;
 }
 
-export function AssessmentWorkspace() {
+export function AssessmentWorkspace({ criteriaMeta }: { criteriaMeta: RubricMeta }) {
   const [file, setFile] = useState<File | null>(null);
   const [label, setLabel] = useState("");
   const [reportType, setReportType] = useState<ReportType>("project_summary");
@@ -36,6 +38,7 @@ export function AssessmentWorkspace() {
   const [extraction, setExtraction] = useState<ExtractResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<VerifiedAnalysisResult | null>(null);
+  const [usedCriteria, setUsedCriteria] = useState<RubricMeta | null>(null);
   const [dragActive, setDragActive] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -87,6 +90,7 @@ export function AssessmentWorkspace() {
         "Something went wrong while analysing the report."
       );
       setResult(data.result as VerifiedAnalysisResult);
+      setUsedCriteria((data.criteria as RubricMeta) ?? criteriaMeta);
       setStage("idle");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong.");
@@ -96,6 +100,7 @@ export function AssessmentWorkspace() {
 
   function handleReset() {
     setResult(null);
+    setUsedCriteria(null);
     setExtraction(null);
     setFile(null);
     setLabel("");
@@ -109,6 +114,7 @@ export function AssessmentWorkspace() {
         result={result}
         fileName={file.name}
         label={label || undefined}
+        criteriaMeta={usedCriteria ?? criteriaMeta}
         onReset={handleReset}
       />
     );
@@ -133,6 +139,29 @@ export function AssessmentWorkspace() {
         </p>
       </div>
 
+      <div
+        className={`mb-5 rounded-xl border px-4 py-3 text-sm ${
+          criteriaMeta.source === "custom"
+            ? "border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-900/50 dark:bg-emerald-500/10 dark:text-emerald-300"
+            : "border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-300"
+        }`}
+      >
+        <p className="font-semibold">
+          {criteriaMeta.source === "custom"
+            ? "✓ Using your saved reference criteria"
+            : "Using the built-in default reference criteria"}
+        </p>
+        <p className="mt-1">
+          This report will be analysed against {describeRubricMeta(criteriaMeta).toLowerCase()}.{" "}
+          {criteriaMeta.source === "custom"
+            ? "Your uploaded reference material has been saved and is being applied."
+            : "You haven't saved your own reference material yet, so the built-in criteria are being used."}{" "}
+          <Link href="/rubrics" className="font-medium underline">
+            {criteriaMeta.source === "custom" ? "Review or change" : "Upload your own"}
+          </Link>
+        </p>
+      </div>
+
       <div className="mb-5 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-900 dark:border-sky-900/50 dark:bg-sky-500/10 dark:text-sky-300">
         <p className="font-semibold">Before you upload — protect student privacy</p>
         <p className="mt-1">
@@ -144,6 +173,19 @@ export function AssessmentWorkspace() {
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-5">
+        {/* The input lives outside the drop zone on purpose: as a child of a
+            container with its own onClick, the programmatic .click() below
+            bubbles back into that handler and browsers then suppress the file
+            dialog entirely. */}
+        <input
+          ref={inputRef}
+          type="file"
+          accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+          className="sr-only"
+          tabIndex={-1}
+          aria-hidden="true"
+          onChange={(e) => pickFile(e.target.files?.[0])}
+        />
         <div
           onDragOver={(e) => {
             e.preventDefault();
@@ -155,40 +197,36 @@ export function AssessmentWorkspace() {
             setDragActive(false);
             pickFile(e.dataTransfer.files?.[0]);
           }}
-          onClick={() => inputRef.current?.click()}
-          className={`flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed bg-white/60 p-10 text-center shadow-sm transition-colors dark:bg-slate-900/60 ${
+          className={`flex flex-col items-center justify-center rounded-2xl border-2 border-dashed bg-white/60 p-10 text-center shadow-sm transition-colors dark:bg-slate-900/60 ${
             dragActive
               ? "border-indigo-500 bg-indigo-50/70 dark:bg-indigo-500/10"
-              : "border-slate-300 hover:border-indigo-400 dark:border-slate-700 dark:hover:border-indigo-500"
+              : "border-slate-300 dark:border-slate-700"
           }`}
         >
-          <input
-            ref={inputRef}
-            type="file"
-            accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-            className="hidden"
-            onChange={(e) => pickFile(e.target.files?.[0])}
-          />
           <svg viewBox="0 0 24 24" aria-hidden="true" className="mb-3 h-10 w-10 stroke-indigo-500" fill="none" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
             <path d="M14 3 H7 a2 2 0 0 0 -2 2 v14 a2 2 0 0 0 2 2 h10 a2 2 0 0 0 2 -2 V8 z" />
             <path d="M14 3 v5 h5" />
             <path d="M12 17 v-6 M9.5 13.5 L12 11 l2.5 2.5" />
           </svg>
           {file ? (
-            <>
-              <p className="font-medium text-slate-900 dark:text-slate-100">{file.name}</p>
-              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                {(file.size / 1024).toFixed(0)} KB — click or drop to replace
-              </p>
-            </>
+            <p className="font-medium text-slate-900 dark:text-slate-100">
+              {file.name}{" "}
+              <span className="font-normal text-slate-500 dark:text-slate-400">
+                ({(file.size / 1024).toFixed(0)} KB)
+              </span>
+            </p>
           ) : (
-            <>
-              <p className="font-medium text-slate-900 dark:text-slate-100">
-                Drop a PDF or Word (.docx) file here
-              </p>
-              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">or click to browse</p>
-            </>
+            <p className="font-medium text-slate-900 dark:text-slate-100">
+              Drag a PDF or Word (.docx) file here
+            </p>
           )}
+          <button
+            type="button"
+            onClick={() => inputRef.current?.click()}
+            className="mt-4 rounded-lg border border-indigo-300 bg-white px-4 py-2 text-sm font-semibold text-indigo-700 shadow-sm hover:bg-indigo-50 dark:border-indigo-500/50 dark:bg-slate-900 dark:text-indigo-300 dark:hover:bg-indigo-500/10"
+          >
+            {file ? "Choose a different file" : "Choose file"}
+          </button>
         </div>
 
         <fieldset>

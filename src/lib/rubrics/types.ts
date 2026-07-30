@@ -77,6 +77,25 @@ export const RubricConfigInputSchema = RubricConfigSchema.omit({
 });
 export type RubricConfigInput = z.infer<typeof RubricConfigInputSchema>;
 
+/**
+ * The identity of the criteria a report was analysed against. Surfaced in the
+ * UI and in exports so a teacher can confirm their own uploaded reference
+ * material — rather than the built-in default — was actually applied.
+ */
+export type RubricMeta = Pick<RubricConfig, "version" | "updatedAt" | "source">;
+
+export function toRubricMeta(config: RubricConfig): RubricMeta {
+  return { version: config.version, updatedAt: config.updatedAt, source: config.source };
+}
+
+export function describeRubricMeta(meta: RubricMeta): string {
+  const label =
+    meta.source === "custom"
+      ? "Your saved reference criteria"
+      : "Built-in default reference criteria";
+  return `${label} (v${meta.version}, updated ${new Date(meta.updatedAt).toLocaleString()})`;
+}
+
 export function sortCriteria<T extends { id: CriterionId }>(criteria: T[]): T[] {
   const byId = new Map(criteria.map((c) => [c.id, c]));
   return CRITERION_ORDER.map((id) => {
