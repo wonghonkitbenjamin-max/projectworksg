@@ -152,7 +152,11 @@ export function AssessmentWorkspace({ criteriaMeta }: { criteriaMeta: RubricMeta
             : "Using the built-in default reference criteria"}
         </p>
         <p className="mt-1">
-          This report will be analysed against {describeRubricMeta(criteriaMeta).toLowerCase()}.{" "}
+          This report will be analysed against{" "}
+          {/* The timestamp is rendered in whichever timezone the viewer is in,
+              which need not match the server's — let the client value win
+              instead of failing hydration. */}
+          <span suppressHydrationWarning>{describeRubricMeta(criteriaMeta).toLowerCase()}</span>.{" "}
           {criteriaMeta.source === "custom"
             ? "Your uploaded reference material has been saved and is being applied."
             : "You haven't saved your own reference material yet, so the built-in criteria are being used."}{" "}

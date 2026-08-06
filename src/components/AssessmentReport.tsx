@@ -31,7 +31,10 @@ export function AssessmentReport({
   const [activeTab, setActiveTab] = useState<CriterionId>("critical_thinking");
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
-  const generatedAt = new Date();
+  // Captured once when the report first renders. Computing this inline would
+  // re-run on every re-render (switching tabs, toggling export state), so the
+  // displayed time would drift and disagree with the exported document.
+  const [generatedAt] = useState(() => new Date());
 
   const unverifiedCount = result.findings.filter((f) => f.quote_verified === false).length;
 
@@ -39,7 +42,12 @@ export function AssessmentReport({
     setExporting(true);
     setExportError(null);
     try {
-      const blob = await analysisToDocxBlob(result, { fileName, label, criteriaMeta });
+      const blob = await analysisToDocxBlob(result, {
+        fileName,
+        label,
+        criteriaMeta,
+        generatedAt,
+      });
       const base = fileName.replace(/\.[^./]+$/, "");
       downloadBlob(blob, `diagnostic-${base}.docx`);
     } catch {

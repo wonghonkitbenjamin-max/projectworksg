@@ -88,12 +88,28 @@ export function toRubricMeta(config: RubricConfig): RubricMeta {
   return { version: config.version, updatedAt: config.updatedAt, source: config.source };
 }
 
+/**
+ * Deterministic timestamp formatting, deliberately not `toLocaleString()`.
+ * This string is rendered during server-side rendering and then again on the
+ * client, and Node and the browser disagree on locale formatting for the same
+ * input ("16:39:34" vs "4:39:34 pm"), which trips React's hydration check.
+ * Building it from date parts keeps both sides byte-identical.
+ */
+export function formatTimestamp(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "unknown date";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(
+    date.getHours()
+  )}:${pad(date.getMinutes())}`;
+}
+
 export function describeRubricMeta(meta: RubricMeta): string {
   const label =
     meta.source === "custom"
       ? "Your saved reference criteria"
       : "Built-in default reference criteria";
-  return `${label} (v${meta.version}, updated ${new Date(meta.updatedAt).toLocaleString()})`;
+  return `${label} (v${meta.version}, updated ${formatTimestamp(meta.updatedAt)})`;
 }
 
 export function sortCriteria<T extends { id: CriterionId }>(criteria: T[]): T[] {

@@ -120,7 +120,7 @@ function evidenceTable(findings: VerifiedFinding[]): Table {
 
 export async function analysisToDocxBlob(
   result: VerifiedAnalysisResult,
-  meta: { fileName: string; label?: string; criteriaMeta: RubricMeta }
+  meta: { fileName: string; label?: string; criteriaMeta: RubricMeta; generatedAt: Date }
 ): Promise<Blob> {
   const children: (Paragraph | Table)[] = [
     new Paragraph({
@@ -134,7 +134,7 @@ export async function analysisToDocxBlob(
 
   if (meta.label) children.push(labelled("Reference", meta.label));
   children.push(labelled("File", meta.fileName));
-  children.push(labelled("Generated", new Date().toLocaleString()));
+  children.push(labelled("Generated", meta.generatedAt.toLocaleString()));
   children.push(labelled("Analysed against", describeRubricMeta(meta.criteriaMeta)));
   children.push(body(EXPORT_DISCLAIMER, { italic: true }));
 

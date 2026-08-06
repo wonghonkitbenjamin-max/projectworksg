@@ -176,8 +176,9 @@ export function RubricManager({ initialRubric }: { initialRubric: RubricConfig }
           <p className="font-semibold">Unsaved changes — not yet in use</p>
           <p className="mt-1">
             The criteria shown below are a draft in your browser. Reports are still being analysed
-            against {describeRubricMeta(meta).toLowerCase()}. Click <strong>Save Changes</strong> at
-            the bottom to start using these.
+            against{" "}
+            <span suppressHydrationWarning>{describeRubricMeta(meta).toLowerCase()}</span>. Click{" "}
+            <strong>Save Changes</strong> at the bottom to start using these.
           </p>
         </div>
       ) : (
@@ -187,7 +188,7 @@ export function RubricManager({ initialRubric }: { initialRubric: RubricConfig }
           </p>
           <p className="mt-1">
             Every report you analyse is grounded in these criteria:{" "}
-            {describeRubricMeta(meta).toLowerCase()}.
+            <span suppressHydrationWarning>{describeRubricMeta(meta).toLowerCase()}</span>.
             {meta.source === "default" &&
               " Upload your own reference document below to replace them."}
           </p>
