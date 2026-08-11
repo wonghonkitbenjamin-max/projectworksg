@@ -25,7 +25,9 @@ export class GeminiProvider implements LLMProvider {
     const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey) {
       throw new LLMNotConfiguredError(
-        "GEMINI_API_KEY is not set. Add it to your environment to enable AI-assisted assessment via Gemini (see .env.example)."
+        "Gemini is the active provider but GEMINI_API_KEY is not set. Add the key to .env.local " +
+          "(get a free one from https://aistudio.google.com/apikey). You must stop the app (Ctrl+C) " +
+          "and run npm run dev again after editing .env.local — it is only read at startup."
       );
     }
     this.client = new GoogleGenAI({ apiKey });

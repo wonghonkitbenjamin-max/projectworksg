@@ -33,7 +33,10 @@ export class ClaudeProvider implements LLMProvider {
     const apiKey = process.env.ANTHROPIC_API_KEY;
     if (!apiKey) {
       throw new LLMNotConfiguredError(
-        "ANTHROPIC_API_KEY is not set. Add it to your environment to enable AI-assisted assessment (see .env.example)."
+        "Claude is the active provider but ANTHROPIC_API_KEY is not set. Either add the key to .env.local, " +
+          "or add the line LLM_PROVIDER=gemini to .env.local to use Gemini's free tier instead. " +
+          "You must stop the app (Ctrl+C) and run npm run dev again after editing .env.local — " +
+          "it is only read at startup."
       );
     }
     this.client = new Anthropic({ apiKey });
